@@ -1,0 +1,6 @@
+{
+  "name": "Wedding Guest Manager",
+  "description": "A web application for registering and managing wedding guests, featuring public registration, admin approval, and host statistics with Excel exporting, in Khmer translation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

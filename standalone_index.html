@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ប្រព័ន្ធគ្រប់គ្រង និងចុះឈ្មោះភ្ញៀវមង្គលការ</title>
+  
+  <!-- Khmer Fonts & Tailwind CSS via CDN -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@100;300;400;700;900&family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons & Supabase Client & SheetJS via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Kantumruy Pro"', '"Hanuman"', 'sans-serif'],
+          },
+          colors: {
+            wedding: {
+              50: '#fdf2f8',
+              100: '#fce7f3',
+              200: '#fbcfe8',
+              300: '#f472b6',
+              400: '#db2777',
+              500: '#be185d',
+              600: '#9d174d',
+              700: '#831843',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: "Kantumruy Pro", "Hanuman", sans-serif;
+      background-color: #faf9f6;
+    }
+    /* Hide scrollbars for slick looks, keep standard functionality */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;  /* IE and Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-rose-50/20 text-slate-800 flex flex-col antialiased">
+
+  <!-- DYNAMIC CONNECTION TOP BANNER -->
+  <div class="bg-gray-900 text-white text-[11px] py-2.5 px-4 flex flex-wrap items-center justify-between gap-2 border-b border-rose-100/10 shrink-0">
+    <div class="flex items-center gap-2">
+      <div id="connection_indicator" class="w-2.5 h-2.5 rounded-full bg-amber-400"></div>
+      <span id="connection_text" class="font-sans">របៀបសាកល្បង៖ ទិន្នន័យរក្សាទុកក្នុងកម្មវិធីរុករក (Local DB Mode)</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="toggleConfigDrawer()" class="flex items-center gap-1 bg-gray-800 hover:bg-gray-700 transition px-3 py-1 rounded text-white text-[11px] font-semibold">
+        <i data-lucide="database" class="w-3.5 h-3.5 text-rose-350"></i>
+        <span>កំណត់ទិន្នន័យ Supabase</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- SUPABASE CONFIG DRAWER (MODAL) -->
+  <div id="config_drawer" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl border border-rose-100 shadow-2xl p-6 max-w-lg w-full">
+      <div class="flex items-center justify-between mb-4 border-b pb-3 border-gray-100">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-wedding-500"></i>
+          <span>កំណត់ការភ្ជាប់ Supabase</span>
+        </h3>
+        <button onclick="toggleConfigDrawer()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      
+      <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+        សូមបំពេញអាសយដ្ឋាន URL និង Anon Keys របស់ Supabase ដើម្បីប្រើប្រាស់ទិន្នន័យផ្ទាល់ពី Cloud database របស់អ្នក។ ប្រសិនបើទុកទំនេរ វានឹងដំណើរការក្នុងរបៀបសាកល្បង (LocalStorage)។
+      </p>
+
+      <form id="db_config_form" onsubmit="saveDbConfig(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">SUPABASE_URL</label>
+          <input 
+            type="url" 
+            id="cfg_supabase_url"
+            placeholder="https://your-project.supabase.co" 
+            class="w-full text-xs font-mono p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-wedding-400 focus:bg-white transition-all"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">SUPABASE_ANON_KEY</label>
+          <textarea 
+            id="cfg_supabase_key"
+            placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." 
+            rows="3"
+            class="w-full text-xs font-mono p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-wedding-400 focus:bg-white transition-all"
+          ></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button 
+            type="button" 
+            onclick="clearDbConfig()" 
+            class="py-2.5 px-4 rounded-xl text-xs font-bold border border-slate-205 text-rose-600 bg-rose-50 hover:bg-rose-100 transition-all font-sans"
+          >
+            សម្អាតការកំណត់
+          </button>
+          <button 
+            type="submit" 
+            class="py-2.5 px-5 rounded-xl text-xs font-bold bg-wedding-500 text-white hover:bg-wedding-600 transition-all font-sans"
+          >
+            រក្សាទុក និងភ្ជាប់
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN HEADER AREA -->
+  <header class="bg-white border-b border-rose-100 shadow-sm sticky top-0 z-30 shrink-0">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 bg-gradient-to-tr from-wedding-500 to-rose-400 rounded-full flex items-center justify-center text-white shadow-md">
+          <i data-lucide="heart" class="w-5 h-5 fill-white/20"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black text-slate-800 tracking-tight">ប្រព័ន្ធគ្រប់គ្រង និងចុះឈ្មោះភ្ញៀវមង្គលការ</h1>
+          <p class="text-[11px] text-slate-400">គ្រប់គ្រងស្ថិតិភ្ញៀវចូលរួមផ្ទាល់ និងថវិកាចងដៃតាម KHQR ដ៏ងាយស្រួល</p>
+        </div>
+      </div>
+
+      <!-- Main Navigation Toggles -->
+      <div class="flex bg-slate-100 p-1 rounded-xl items-center border border-slate-200">
+        <button id="nav_guest" onclick="switchView('guest')" class="flex items-center gap-2 py-2 px-4 rounded-lg text-xs font-bold transition-all bg-white text-wedding-600 shadow-sm">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span>សម្រាប់ភ្ញៀវមង្គលការ</span>
+        </button>
+        <button id="nav_admin" onclick="switchView('admin')" class="flex items-center gap-2 py-2 px-4 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>គណៈកម្មការ (Admin)</span>
+        </button>
+        <button id="nav_host" onclick="switchView('host')" class="flex items-center gap-2 py-2 px-4 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800">
+          <i data-lucide="heart" class="w-4 h-4"></i>
+          <span>គូស្វាមីភរិយា (Host)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENT ROOT WRAPPER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: PUBLIC REGISTRATION VIEW -->
+    <!-- ========================================== -->
+    <section id="view_guest" class="max-w-4xl mx-auto space-y-6">
+      
+      <!-- Select Wedding Segment -->
+      <div class="bg-white border border-rose-100 rounded-2xl p-5 shadow-xs">
+        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+          សូមជ្រើសរើសពិធីការអាពាហ៍ពិពាហ៍៖
+        </label>
+        <select id="guest_wedding_select" onchange="onGuestWeddingChange()" class="w-full text-base font-bold text-slate-800 py-3 px-4 bg-rose-50/30 border border-slate-200 rounded-xl focus:outline-none focus:border-wedding-400 cursor-pointer">
+          <!-- Dynamic options -->
+        </select>
+      </div>
+
+      <!-- Core Registration Portal Card -->
+      <div id="guest_registration_hub" class="bg-white rounded-3xl border border-rose-100 shadow-xl overflow-hidden hidden">
+        <!-- Billboard Header -->
+        <div class="bg-gradient-to-tr from-wedding-500 via-rose-500 to-pink-500 p-8 text-white text-center pb-10">
+          <span class="inline-block py-1 pr-3 pl-3 bg-white/20 backdrop-blur-md rounded-full text-[10px] uppercase font-bold tracking-widest mb-2">
+            ស្វាគមន៍ភ្ញៀវកិត្តិយស
+          </span>
+          <h2 id="guest_wedding_title" class="text-2xl sm:text-3xl font-black mb-2 tracking-tight">
+            សូមស្វាគមន៍មកកាន់ពិធីការ
+          </h2>
+          <p class="text-white/80 text-xs sm:text-sm max-w-md mx-auto">
+            សូមបំពេញព័ត៌មានខាងក្រោម ដើម្បីអោយគណៈកម្មការកត់ត្រា និងរៀបចំការស្វាគមន៍លោកអ្នកបានយ៉ាងល្អប្រសើរ។
+          </p>
+        </div>
+
+        <div class="p-6 sm:p-10 -mt-5 bg-white rounded-t-3xl relative z-10">
+          
+          <!-- State A: Form Unsubmitted -->
+          <div id="reg_form_wrapper">
+            <form id="guest_reg_form" onsubmit="submitGuestRegistration(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              
+              <!-- Setup Fields -->
+              <div class="lg:col-span-7 space-y-6">
+                <h3 class="text-sm font-bold text-slate-850 border-b pb-2 flex items-center gap-2">
+                  <i data-lucide="user-plus" class="w-4.5 h-4.5 text-wedding-500"></i>
+                  <span>សូមបំពេញព័ត៌មានចុះឈ្មោះ</span>
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">ឈ្មោះលោកអ្នក <span class="text-rose-500">*</span></label>
+                    <input type="text" id="reg_name" required placeholder="ឧ. កែវ វាសនា" class="w-full text-sm py-3 px-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-wedding-400 focus:bg-white transition-all shadow-2xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">លេខទូរស័ព្ទរបស់លោកអ្នក <span class="text-rose-500">*</span></label>
+                    <input type="tel" id="reg_phone" required placeholder="ឧ. 012345678" class="w-full text-sm py-3 px-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-wedding-400 focus:bg-white transition-all shadow-2xs">
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">ចំនួនអ្នកមកជាមួយ (ក្រៅពីលោកអ្នក)</label>
+                    <div class="flex items-center">
+                      <button type="button" onclick="adjustCompanions(-1)" class="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 border-y border-l border-slate-200 rounded-l-xl select-none">-</button>
+                      <input type="number" id="reg_companions" min="0" value="0" class="w-full text-center text-sm font-bold py-3 bg-slate-50 border-y border-slate-200 focus:outline-none">
+                      <button type="button" onclick="adjustCompanions(1)" class="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 border-y border-r border-slate-200 rounded-r-xl select-none">+</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">ត្រូវជាភាគីខាងណា...</label>
+                    <select id="reg_relation" class="w-full text-sm py-3 px-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-wedding-400">
+                      <option value="ខាងកូនកំលោះ">ខាងកូនកំលោះ</option>
+                      <option value="ខាងកូនក្រមុំ">ខាងកូនក្រមុំ</option>
+                      <option value="មិត្តភក្តិ">មិត្តភក្តិ</option>
+                      <option value="ផ្សេងៗ">ផ្សេងៗ</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                    <span>ចំនួនប្រាក់ចងដៃ (USD) - បញ្ជាក់បើបានផ្ទេរ</span>
+                    <span class="text-[9px] text-emerald-600 bg-emerald-50 px-2 rounded-full">មិនបង្ខំទេ</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                      <i data-lucide="dollar-sign" class="h-4.5 w-4.5 text-emerald-500"></i>
+                    </span>
+                    <input type="number" id="reg_amount" min="0" placeholder="0.00" class="w-full text-sm font-bold py-3 pl-9 pr-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-wedding-400 text-emerald-600">
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">ពរជ័យ ឬចំណាប់អារម្មណ៍ជូនគូស្នេហ៍</label>
+                  <textarea id="reg_note" rows="3" placeholder="សូមជូនពរឱ្យមានសុភមង្គលគ្រប់ប្រការ..." class="w-full text-sm p-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-wedding-400"></textarea>
+                </div>
+
+                <button type="submit" class="w-full bg-gradient-to-r from-wedding-500 to-rose-500 text-white font-bold py-3.5 px-6 rounded-xl shadow-lg hover:shadow-pink-500/10 transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="heart" class="w-4 h-4 fill-white/10"></i>
+                  <span>ផ្ញើការចុះឈ្មោះចូលរួម</span>
+                </button>
+              </div>
+
+              <!-- Donations side -->
+              <div class="lg:col-span-5 bg-gradient-to-tr from-slate-50 to-rose-50/20 border border-rose-100 p-6 rounded-2xl flex flex-col justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-800 border-b pb-2 flex items-center gap-2 mb-3">
+                    <i data-lucide="qr-code" class="w-4.5 h-4.5 text-wedding-500"></i>
+                    <span>ប្រអប់ចងដៃអនឡាញ</span>
+                  </h3>
+                  <p class="text-xs text-slate-500 mb-4 leading-normal">
+                    លោកអ្នកអាចស្កេន KHQR ដើម្បីផ្ទេរប្រាក់ចងដៃពីគណនីធនាគាររបស់លោកអ្នកដោយផ្ទាល់៖
+                  </p>
+                </div>
+
+                <div class="mx-auto my-3 bg-white p-3 border border-rose-150 rounded-2xl max-w-[190px] w-full aspect-square flex items-center justify-center shadow-xs">
+                  <img id="guest_khqr_img" src="https://i.ibb.co/ykYmsn3/khqr-mock.png" alt="KHQR" class="max-h-full max-w-full rounded object-contain">
+                </div>
+
+                <div class="mt-4 bg-white border border-rose-100 p-3 rounded-xl text-center">
+                  <span id="khqr_wedding_tag" class="inline-block py-0.5 px-2 bg-rose-50 text-rose-600 text-[10px] font-bold rounded-md uppercase tracking-wider mb-1">
+                    KHQR
+                  </span>
+                  <p class="text-[10px] text-slate-400 leading-normal">
+                    បន្ទាប់ពីផ្ទេររួចរាល់ លោកអ្នកគ្រាន់តែបញ្ចូលប្រាក់នៅក្នុងប្រអប់ចារឹកទម្រង់នៅខាងឆ្វេងជាការស្រេច!
+                  </p>
+                </div>
+              </div>
+
+            </form>
+          </div>
+
+          <!-- State B: Success Submissions Screen -->
+          <div id="reg_success_wrapper" class="max-w-xl mx-auto text-center py-8 hidden">
+            <div class="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-500 mx-auto mb-5 border-2 border-emerald-100 shadow">
+              <i data-lucide="check" class="w-8 h-8 stroke-[3.5]"></i>
+            </div>
+            
+            <h3 class="text-xl font-black text-slate-800 font-sans mb-2">ការចុះឈ្មោះទទួលបានជោគជ័យ!</h3>
+            
+            <p class="text-slate-500 text-xs sm:text-sm leading-relaxed mb-6">
+              សូមអរគុណលោកអ្នក <span id="success_guest_name" class="font-bold text-slate-850">...</span> ដែលបានចុះឈ្មោះកក់ចំណងដៃមង្គលការ។ ស្ថានភាពរបស់លោកអ្នកគឺ <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded text-[10px] font-bold">រង់ចាំការអនុម័ត</span>។ សូមរង់ចាំគណៈកម្មការរៀបចំតុបញ្ជាក់!
+            </p>
+
+            <div class="bg-rose-50/50 rounded-xl border border-rose-100 p-5 text-left mb-6 max-w-md mx-auto text-xs space-y-2 text-slate-600 shadow-3xs">
+              <div class="flex justify-between border-b pb-1.5 font-bold uppercase text-[9px] text-slate-400">សង្ខេបរបាយការណ៍៖</div>
+              <div class="flex justify-between"><span>ឈ្មោះ៖</span><strong id="sum_name" class="text-slate-800">...</strong></div>
+              <div class="flex justify-between"><span>លេខទូរស័ព្ទ៖</span><strong id="sum_phone" class="font-mono text-slate-850">...</strong></div>
+              <div class="flex justify-between"><span>ចំនួនមកជាមួយ៖</span><strong id="sum_comps" class="text-slate-800">...</strong></div>
+              <div class="flex justify-between"><span>ប្រភេទ៖</span><strong id="sum_rel" class="text-slate-800">...</strong></div>
+              <div class="flex justify-between"><span>ប្រាក់ចងដៃ៖</span><strong id="sum_usd" class="text-emerald-600">...</strong></div>
+            </div>
+
+            <button onclick="resetRegistrationForm()" class="py-2.5 px-6 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-250 text-xs font-bold rounded-lg transition-all font-sans">
+              ចុះឈ្មោះភ្ញៀវម្នាក់ទៀត
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: ADMIN COORDINATOR VIEW -->
+    <!-- ========================================== -->
+    <section id="view_admin" class="max-w-6xl mx-auto space-y-6 hidden">
+      
+      <!-- Login State -->
+      <div id="admin_login_box" class="max-w-md mx-auto bg-white rounded-2xl border border-rose-100 shadow-xl p-8 my-10">
+        <div class="text-center mb-6">
+          <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-600 mx-auto mb-3">
+            <i data-lucide="lock" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-850">ផ្ទៀងផ្ទាត់គណនីគណៈកម្មការ (Admin)</h3>
+          <p class="text-xs text-slate-400">បញ្ចូលគណនីគ្រប់គ្រងដើម្បីបន្ត</p>
+        </div>
+
+        <form onsubmit="submitAdminLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">គណនី / Username</label>
+            <input type="text" id="adm_user_input" required class="w-full text-xs font-mono p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="admin123">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">លេខកូដ / Password</label>
+            <input type="password" id="adm_pass_input" required class="w-full text-xs font-mono p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="password123">
+          </div>
+          <button type="submit" class="w-full py-3 px-4 bg-slate-900 border border-slate-800 text-white rounded-xl text-xs font-bold font-sans">
+            ចូលប្រព័ន្ធដំណើរការ
+          </button>
+        </form>
+        <p class="text-[10px] text-slate-400 italic text-center mt-4">គណនីគំរូសាកល្បង៖ admin123 លេខសម្ងាត់៖ password123</p>
+      </div>
+
+      <!-- Authenticated State -->
+      <div id="admin_dashboard" class="space-y-6 hidden">
+        <!-- Dashboard Header -->
+        <div class="bg-white border border-rose-100 rounded-2xl p-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 shadow-2xs">
+          <div>
+            <span class="py-0.5 px-2 bg-rose-50 border border-rose-100 rounded text-[9px] text-rose-600 font-bold tracking-wider">សិទ្ធិសម្របសម្រួលមង្គលការ</span>
+            <h2 class="text-lg font-black text-slate-800 mt-1">ផ្ទាំងរាយនាម និងពិនិត្យភ្ញៀវចុះឈ្មោះ (Admin)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">បង្កើតព្រឹត្តិការណ៍ ចាត់តាំងតុ និងអនុម័តភ្ញៀវចូលរួម</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="openCreateWeddingModal()" class="py-2 px-4 bg-wedding-500 hover:bg-wedding-600 text-white font-sans text-xs font-bold rounded-xl flex items-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>បង្កើតអាពាហ៍ពិពាហ៍ថ្មី</span>
+            </button>
+            <button onclick="logoutAdmin()" class="py-2 px-4 bg-slate-100 border hover:bg-slate-200 text-slate-700 font-sans text-xs font-bold rounded-xl transition">
+              <span>ចាកចេញ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Divided Grid contents -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          
+          <!-- Event controllers -->
+          <div class="bg-white border border-rose-100 rounded-2xl p-5 shadow-xs h-fit space-y-4 col-span-1">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase">ជ្រើសរើសពិធីការ៖</label>
+              <select id="adm_wedding_select" onchange="onAdminWeddingChange()" class="w-full text-xs font-bold text-slate-800 p-2.5 bg-rose-50/20 border border-slate-200 rounded-lg focus:outline-none"></select>
+            </div>
+            
+            <div id="adm_wedding_host_cred_panel" class="bg-slate-50 border border-slate-150 rounded-xl p-3 text-[11px] text-slate-500 space-y-1.5 hidden">
+              <span class="block text-[8px] uppercase tracking-wider font-bold text-slate-400">គណនីម្ចាស់ពិធី (Bride & Groom)៖</span>
+              <div>គណនី៖ <strong id="adm_host_user_tag" class="font-mono text-pink-600 text-[11px]">...</strong></div>
+              <div>លេខសម្ងាត់៖ <strong id="adm_host_pass_tag" class="font-mono text-pink-600 text-[11px]">...</strong></div>
+              <p class="text-[9px] text-slate-350 italic border-t pt-1">*ម្ចាស់ពិធីការប្រើប្រាស់សម្ងាត់ខាងលើដើម្បីពិនិត្យរបាយការណ៍ និងទាញយក Excel</p>
+            </div>
+          </div>
+
+          <!-- Table results -->
+          <div class="bg-white border border-rose-100 rounded-2xl shadow-xs overflow-hidden lg:col-span-3">
+            
+            <div class="p-4 bg-rose-50/20 border-b border-rose-50 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-850">ភ្ញៀវមង្គលការដែលបានចុះឈ្មោះ (<span id="adm_guests_count">0</span>)</h3>
+              </div>
+              <button onclick="openManualGuestModal()" class="py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white font-sans text-xs font-medium rounded-lg flex items-center gap-1 transition-all">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5 text-rose-300"></i>
+                <span>បន្ថែមភ្ញៀវដោយផ្ទាល់</span>
+              </button>
+            </div>
+
+            <!-- Form parameters filtering -->
+            <div class="p-3 bg-slate-50 border-b border-rose-50/30 grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
+                  <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                </span>
+                <input type="text" id="adm_search_input" oninput="renderAdminGuests()" placeholder="ស្វែងរកតាមឈ្មោះ ឬលេខទូរស័ព្ទ..." class="w-full text-[11px] py-1.5 pl-7 pr-2.5 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-wedding-400">
+              </div>
+
+              <select id="adm_relation_filter" onchange="renderAdminGuests()" class="text-[11px] py-1.5 px-2 bg-white border border-slate-200 rounded-md cursor-pointer">
+                <option value="all">ទំនាក់ទំនង (ទាំងអស់)</option>
+                <option value="ខាងកូនកំលោះ">ខាងកូនកំលោះ</option>
+                <option value="ខាងកូនក្រមុំ">ខាងកូនក្រមុំ</option>
+                <option value="មិត្តភក្តិ">មិត្តភក្តិ</option>
+                <option value="ផ្សេងៗ">ផ្សេងៗ</option>
+              </select>
+
+              <select id="adm_status_filter" onchange="renderAdminGuests()" class="text-[11px] py-1.5 px-2 bg-white border border-slate-200 rounded-md cursor-pointer">
+                <option value="all">ស្ថានភាព (ទាំងអស់)</option>
+                <option value="pending">រង់ចាំការពិនិត្យ (Pending)</option>
+                <option value="approved">បានអនុម័ត (Approved)</option>
+              </select>
+            </div>
+
+            <!-- Real Database Table -->
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-slate-100">
+                <thead class="bg-slate-50/60">
+                  <tr>
+                    <th class="px-4 py-2.5 text-left text-[11px] font-bold text-slate-500 uppercase">ឈ្មោះ/លេខទូរស័ព្ទ</th>
+                    <th class="px-3 py-2.5 text-center text-[11px] font-bold text-slate-500 uppercase">រួមដំណើរ</th>
+                    <th class="px-3 py-2.5 text-center text-[11px] font-bold text-slate-500 uppercase">ទំនាក់ទំនង</th>
+                    <th class="px-4 py-2.5 text-right text-[11px] font-bold text-slate-500 uppercase">ប្រាក់ចងដៃ</th>
+                    <th class="px-4 py-2.5 text-left text-[11px] font-bold text-slate-500 uppercase">ពរជ័យ/កំណត់សម្គាល់</th>
+                    <th class="px-3 py-2.5 text-center text-[11px] font-bold text-slate-500 uppercase">ស្ថានភាព</th>
+                    <th class="px-4 py-2.5 text-center text-[11px] font-bold text-slate-500">សកម្មភាព</th>
+                  </tr>
+                </thead>
+                <tbody id="adm_guests_table_body" class="bg-white divide-y divide-slate-100 text-xs">
+                  <!-- Dynamic render results -->
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 3: HOST REPORT VIEW -->
+    <!-- ========================================== -->
+    <section id="view_host" class="max-w-6xl mx-auto space-y-6 hidden">
+      
+      <!-- Host Cred Login -->
+      <div id="host_login_box" class="max-w-md mx-auto bg-white rounded-2xl border border-rose-100 shadow-xl p-8 my-10">
+        <div class="text-center mb-6">
+          <div class="w-12 h-12 bg-pink-100 text-wedding-550 rounded-full flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="heart" class="w-6 h-6 fill-wedding-400"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-850">ផ្ទៀងផ្ទាត់គណនីម្ចាស់ពិធី (Bride/Groom)</h3>
+          <p class="text-xs text-slate-400">បញ្ចូលគណនីសំបុត្រដែលទទួលបានពីគណៈកម្មការ</p>
+        </div>
+
+        <form onsubmit="submitHostLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ឈ្មោះគណនីគូស្វាមីភរិយា / Host Username</label>
+            <input type="text" id="host_user_input" required class="w-full text-xs font-mono p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="botra_sochyata">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">លេខកូដសំបុត្រ / Host Password</label>
+            <input type="password" id="host_pass_input" required class="w-full text-xs font-mono p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="wedding2026">
+          </div>
+          <button type="submit" class="w-full py-3 px-4 bg-wedding-500 hover:bg-wedding-600 text-white rounded-xl text-xs font-bold font-sans">
+            ចូលផ្ទាំងរបាយការណ៍សង្ខេប
+          </button>
+        </form>
+        <p class="text-[10px] text-slate-400 italic text-center mt-4">គណនីគំរូសាកល្បង៖ botra_sochyata លេខសម្ងាត់៖ wedding2026</p>
+      </div>
+
+      <!-- Authenticated Host dashboard view -->
+      <div id="host_dashboard" class="space-y-6 hidden">
+        
+        <div class="bg-gradient-to-tr from-stone-900 to-rose-950 p-6 rounded-2xl text-white shadow-xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6">
+          <div>
+            <span class="py-0.5 px-2 bg-wedding-500 rounded text-[8px] uppercase tracking-wider font-bold">គណនីម្ចាស់ពិធីការ</span>
+            <h2 id="host_wedding_billboard_title" class="text-xl sm:text-2xl font-black mt-1">ពិធីមង្គលការ បុត្រា & សុជាតា</h2>
+            <p class="text-xs text-slate-350 mt-1">លទ្ធភាព៖ អាន និងទាញយកទិន្នន័យ (Read-Only)។ កាត់ប្រាក់ថវិកាសរុបបានភ្លាមៗ។</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="exportHostListToExcel()" class="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-sans text-xs font-bold rounded-xl flex items-center gap-1.5 transition shadow">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>ទាញយក Excel បញ្ជីភ្ញៀវ</span>
+            </button>
+            <button onclick="logoutHost()" class="py-2.5 px-3.5 bg-white/10 hover:bg-white/20 text-white border border-white/10 text-xs font-bold rounded-xl transition">
+              <span>ចាកចេញ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 KPIs stats cards requested -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          
+          <!-- KPI 1 -->
+          <div class="bg-white border border-rose-100/60 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+            <div class="w-12 h-12 bg-rose-50 text-wedding-500 border border-rose-100 rounded-xl flex items-center justify-center shrink-0">
+              <i data-lucide="users" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">ក្រុមភ្ញៀវចុះឈ្មោះសរុប</span>
+              <strong id="hst_card_groups" class="block text-2xl font-black text-slate-800 font-mono">0 ក្រុម</strong>
+              <span class="text-[10px] text-slate-400 mt-0.5 block flex items-center">រាប់បញ្ចូលទាំង pending</span>
+            </div>
+          </div>
+
+          <!-- KPI 2 -->
+          <div class="bg-white border border-rose-100/60 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+            <div class="w-12 h-12 bg-blue-50 text-blue-500 border border-blue-100 rounded-xl flex items-center justify-center shrink-0">
+              <i data-lucide="user-check" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">អ្នកចូលរួមផ្ទាល់សរុប</span>
+              <strong id="hst_card_attendees" class="block text-2xl font-black text-slate-800 font-mono">0 នាក់</strong>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">ភ្ញៀវផ្លូវការ + ជនរួមដំណើរ (Approved)</span>
+            </div>
+          </div>
+
+          <!-- KPI 3 -->
+          <div class="bg-white border border-rose-100/60 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+            <div class="w-12 h-12 bg-emerald-50 text-emerald-500 border border-emerald-100 rounded-xl flex items-center justify-center shrink-0">
+              <i data-lucide="dollar-sign" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">ប្រាក់ចងដៃសរុប</span>
+              <strong id="hst_card_amount" class="block text-2xl font-black text-emerald-600 font-mono">$0.00</strong>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">គិតតែភ្ញៀវដែលបានអនុវត្តចងដៃរួច</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Stable detailed host list with search feature -->
+        <div class="bg-white border border-rose-100 rounded-2xl shadow-xs overflow-hidden">
+          
+          <div class="p-4 sm:p-5 border-b border-rose-50 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="filter" class="w-4 h-4 text-wedding-500"></i>
+              <span>បញ្ជីលម្អិតអ្នកចូលរួមតាមតួលេខ</span>
+            </h3>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                </span>
+                <input type="text" id="hst_search_input" oninput="renderHostGuests()" placeholder="ស្វែងរកតាមឈ្មោះ ឬទូរស័ព្ទ..." class="text-xs py-2 pl-8 pr-3 bg-slate-50 border border-slate-250 rounded-lg focus:outline-none focus:border-wedding-400">
+              </div>
+
+              <select id="hst_relation_filter" onchange="renderHostGuests()" class="text-xs py-2 px-3 bg-slate-50 border border-slate-250 rounded-lg cursor-pointer">
+                <option value="all">ទំនាក់ទំនង (ទាំងអស់)</option>
+                <option value="ខាងកូនកំលោះ">ខាងកូនកំលោះ</option>
+                <option value="ខាងកូនក្រមុំ">ខាងកូនក្រមុំ</option>
+                <option value="មិត្តភក្តិ">មិត្តភក្តិ</option>
+                <option value="ផ្សេងៗ">ផ្សេងៗ</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Read-only guests display table for host -->
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-100">
+              <thead class="bg-slate-50/70">
+                <tr>
+                  <th class="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase">ឈ្មោះ/លេខទូរស័ព្ទ</th>
+                  <th class="px-5 py-3 text-center text-[11px] font-bold text-slate-500 uppercase">រួមដំណើរ</th>
+                  <th class="px-5 py-3 text-center text-[11px] font-bold text-slate-500 uppercase">ទំនាក់ទំនង</th>
+                  <th class="px-5 py-3 text-right text-[11px] font-bold text-slate-500 uppercase">ប្រាក់ចងដៃ (USD)</th>
+                  <th class="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase">សារពរជ័យ និងកំណត់សម្គាល់</th>
+                  <th class="px-5 py-3 text-center text-[11px] font-bold text-slate-500">ស្ថានភាព</th>
+                </tr>
+              </thead>
+              <tbody id="hst_guests_table_body" class="bg-white divide-y divide-slate-100 text-[11.5px] text-slate-705">
+                <!-- Dynamic render -->
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODALS PORT LEVEL CONTAINER -->
+  <!-- ========================================== -->
+
+  <!-- MODAL A: NEW EVENT CREATOR -->
+  <div id="wedding_creator_modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl border border-rose-100 shadow-2xl p-6 max-w-md w-full">
+      <div class="flex items-center justify-between mb-4 border-b pb-3">
+        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+          <i data-lucide="heart" class="w-5 h-5 text-wedding-500 fill-wedding-100"></i>
+          <span>បង្កើតកម្មវិធីអាពាហ៍ពិពាហ៍ថ្មី</span>
+        </h3>
+        <button onclick="closeCreateWeddingModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="submitNewWedding(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ឈ្មោះកម្មវិធីមង្គលការ (Khmer) <span class="text-rose-500">*</span></label>
+          <input type="text" id="new_wed_title" required class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="ឧ. មង្គលការ បុត្រា & សុជាតា">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">គណនីម្ចាស់ពិធី (Host Username) <span class="text-rose-500">*</span></label>
+          <input type="text" id="new_wed_username" required class="w-full text-xs font-mono p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="botra_sochyata">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">លេខសម្ងាត់អាពាហ៍ពិពាហ៍ (Host Password) <span class="text-rose-500">*</span></label>
+          <input type="text" id="new_wed_password" required class="w-full text-xs font-mono p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="wedding2026">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">តំណរូបភាព KHQR (ImgBB Link)</label>
+          <input type="url" id="new_wed_khqr" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="https://i.ibb.co/ykYmsn3/khqr-mock.png">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="closeCreateWeddingModal()" class="py-2 px-3.5 border text-slate-500 text-xs font-bold rounded-lg hover:bg-slate-50 font-sans">បដិសេធ</button>
+          <button type="submit" class="py-2 px-5 bg-wedding-500 text-white text-xs font-bold rounded-lg transition font-sans">បង្កើតថ្មី</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL B: MANUAL ADD NEW GUEST -->
+  <div id="manual_guest_modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl border border-rose-100 shadow-2xl p-6 max-w-md w-full">
+      <div class="flex items-center justify-between mb-4 border-b pb-3">
+        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+          <i data-lucide="user-plus" class="w-5 h-5 text-wedding-500"></i>
+          <span>បន្ថែមឈ្មោះភ្ញៀវចុះឈ្មោះដោយផ្ទាល់</span>
+        </h3>
+        <button onclick="closeManualGuestModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="submitManualAddGuest(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ឈ្មោះភ្ញៀវ <span class="text-rose-500">*</span></label>
+            <input type="text" id="man_name" required class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="ឈ្មោះ">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">លេខទូរស័ព្ទ <span class="text-rose-500">*</span></label>
+            <input type="tel" id="man_phone" required class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="លេខទូរស័ព្ទ">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">រួមដំណើរ (នាក់)</label>
+            <input type="number" id="man_companions" min="0" value="0" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ត្រូវជាសាច់ញាតិខាង...</label>
+            <select id="man_relation" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="ខាងកូនកំលោះ">ខាងកូនកំលោះ</option>
+              <option value="ខាងកូនក្រមុំ">ខាងកូនក្រមុំ</option>
+              <option value="មិត្តភក្តិ">មិត្តភក្តិ</option>
+              <option value="ផ្សេងៗ">ផ្សេងៗ</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ប្រាក់ចងដៃ (USD)</label>
+          <input type="number" id="man_amount" min="0" placeholder="0.00" class="w-full text-xs text-emerald-600 font-bold p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ពរជ័យ/កំណត់សម្គាល់</label>
+          <textarea id="man_note" rows="2" class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" placeholder="កំណត់សម្គាល់"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="closeManualGuestModal()" class="py-2 px-3.5 border text-slate-500 text-xs font-bold rounded-lg hover:bg-slate-50 font-sans">បដិសេធ</button>
+          <button type="submit" class="py-2 px-5 bg-slate-900 text-white text-xs font-bold rounded-lg transition font-sans">បន្ថែមឈ្មោះ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- STYLED COPYRIGHT FOOTER -->
+  <footer class="bg-white border-t border-slate-200 py-6 text-center text-[11px] text-slate-400 mt-auto select-none shrink-0 font-sans">
+    <p>© 2026 រក្សាសិទ្ធិគ្រប់យ៉ាង - ប្រព័ន្ធគ្រប់គ្រងអាពាហ៍ពិពាហ៍បែបឌីជីថល</p>
+    <p class="mt-1 text-slate-350">រៀបចំស្ថិតិកូនកំលោះកូនក្រមុំ បានលឿន និងចងដៃអនឡាញ ABA មានប្រសិទ្ធិភាពខ្ពស់</p>
+  </footer>
+
+  <!-- ========================================== -->
+  <!-- VANILLA JAVASCRIPT MECHANISMS (SUPABASE / LOCAL EMBED) -->
+  <!-- ========================================== -->
+  <script>
+    // --- Mock Default Data ---
+    const DEMO_WEDDINGS = [
+      {
+        id: 'w-demo-1',
+        title: 'មង្គលការ បុត្រា & សុជាតា',
+        host_username: 'botra_sochyata',
+        host_password: 'wedding2026',
+        khqr_img_url: 'https://i.ibb.co/ykYmsn3/khqr-mock.png',
+        created_at: new Date().toISOString()
+      },
+      {
+        id: 'w-demo-2',
+        title: 'មង្គលការ វឌ្ឍនៈ & ទេវី',
+        host_username: 'vattanak_tevy',
+        host_password: 'love2026',
+        khqr_img_url: 'https://i.ibb.co/ykYmsn3/khqr-mock.png',
+        created_at: new Date().toISOString()
+      }
+    ];
+
+    const DEMO_GUESTS = [
+      { id: 'g-1', wedding_id: 'w-demo-1', name: 'ម៉ៅ សុភ័ក្ត្រ', phone: '012345678', companions: 1, relation_type: 'ខាងកូនកំលោះ', amount: 50, note: 'ជ័យជោគជ័យ សិរីសួស្តី គូស្វាមីថ្មី! សូមឲ្យអ្នកទាំងពីរស្រឡាញ់គ្នាដល់ចាស់កោងខ្នង។', status: 'approved', created_at: new Date(Date.now() - 3600000 * 5).toISOString() },
+      { id: 'g-2', wedding_id: 'w-demo-1', name: 'ជា ស៊ីណាត', phone: '098765432', companions: 2, relation_type: 'ខាងកូនក្រមុំ', amount: 100, note: 'រីករាយថ្ងៃមង្គលការ! សូមឲ្យមានសុភមង្គលជារៀងរហូត បង្កើតបុត្រាបុត្រីឆាប់ៗ។', status: 'approved', created_at: new Date(Date.now() - 3600000 * 4).toISOString() },
+      { id: 'g-3', wedding_id: 'w-demo-1', name: 'លឹម ហេង', phone: '011223344', companions: 3, relation_type: 'មិត្តភក្តិ', amount: 120, note: 'ហេងហេង ក្នុងថ្ងៃមង្គលការសម្លាញ់ប្រុស! រាយការណ៍ខ្លួនមកផងកុំភ្លេចផឹកទឹកដោះគោ។', status: 'approved', created_at: new Date(Date.now() - 3600000 * 3).toISOString() },
+      { id: 'g-4', wedding_id: 'w-demo-1', name: 'អ៊ុំ សុខា', phone: '077889900', companions: 0, relation_type: 'ផ្សេងៗ', amount: 30, note: 'សិរីសួស្តី ជោគជ័យ វិបុលសុខគ្រប់ប្រការ!', status: 'pending', created_at: new Date(Date.now() - 3600000 * 2).toISOString() },
+      { id: 'g-5', wedding_id: 'w-demo-1', name: 'ពៅ ចំរើន', phone: '015243546', companions: 1, relation_type: 'ខាងកូនកំលោះ', amount: 40, note: 'សូមជូនពរមានសុភមង្គល និងសុខភាពល្អក្នុងជីវិតអាពាហ៍ពិពាហ៍ថ្មីនេះ!', status: 'pending', created_at: new Date(Date.now() - 3600000 * 1).toISOString() }
+    ];
+
+    // --- State Managers ----
+    let activeView = 'guest';
+    let databaseSettings = { url: '', key: '' };
+    let useSupabase = false;
+    let supabaseClientInstance = null;
+
+    let localWeddings = [];
+    let localGuests = [];
+
+    let currentSelectedWeddingId = '';
+    let loggedInAdmin = false;
+    let loggedInHostWedding = null;
+
+    // Initialize local database keys
+    function initLocalStorageDatabase() {
+      if (!localStorage.getItem('standalone_mock_weddings')) {
+        localStorage.setItem('standalone_mock_weddings', JSON.stringify(DEMO_WEDDINGS));
+      }
+      if (!localStorage.getItem('standalone_mock_guests')) {
+        localStorage.setItem('standalone_mock_guests', JSON.stringify(DEMO_GUESTS));
+      }
+      databaseSettings.url = window.env?.SUPABASE_URL || localStorage.getItem('standalone_sb_url') || '';
+      databaseSettings.key = window.env?.SUPABASE_ANON_KEY || localStorage.getItem('standalone_sb_key') || '';
+      
+      document.getElementById('cfg_supabase_url').value = databaseSettings.url;
+      document.getElementById('cfg_supabase_key').value = databaseSettings.key;
+    }
+
+    // Connect to database dynamically
+    async function refreshDatabaseConnection() {
+      useSupabase = false;
+      supabaseClientInstance = null;
+      
+      const indicator = document.getElementById('connection_indicator');
+      const connText = document.getElementById('connection_text');
+
+      if (databaseSettings.url && databaseSettings.key) {
+        try {
+          supabaseClientInstance = supabase.createClient(databaseSettings.url, databaseSettings.key);
+          // Test a quick query
+          const { data, error } = await supabaseClientInstance.from('weddings').select('count').limit(1);
+          if (!error) {
+            useSupabase = true;
+            indicator.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+            connText.innerText = `SUPABASE LIVE: ${databaseSettings.url.substring(0, 32)}...`;
+          } else {
+            throw error;
+          }
+        } catch (err) {
+          console.error("Supabase connection failed, default back to localStorage", err);
+          indicator.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+          connText.innerText = "កំហុសភ្ជាប់ Supabase! Reverting to Local Storage Mode.";
+        }
+      } else {
+        indicator.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        connText.innerText = "របៀបសាកល្បង៖ ទិន្នន័យរក្សាទុកក្នុងកម្មវិធីរុករក (Local DB Mode)";
+      }
+
+      await loadAllDatabaseRecords();
+    }
+
+    // Load Records
+    async function loadAllDatabaseRecords() {
+      if (useSupabase && supabaseClientInstance) {
+        try {
+          const { data: weds, error: we } = await supabaseClientInstance.from('weddings').select('*').order('created_at', { ascending: false });
+          const { data: gsts, error: ge } = await supabaseClientInstance.from('guests').select('*').order('created_at', { ascending: false });
+          
+          if (we) throw we;
+          if (ge) throw ge;
+
+          localWeddings = weds || [];
+          localGuests = gsts || [];
+        } catch (e) {
+          console.error('Supabase fetch issue, loading local fallback:', e);
+          fallbackLocalLoad();
+        }
+      } else {
+        fallbackLocalLoad();
+      }
+
+      if (localWeddings.length > 0 && !currentSelectedWeddingId) {
+        currentSelectedWeddingId = localWeddings[0].id;
+      }
+
+      populateDropdowns();
+      refreshActiveViews();
+    }
+
+    function fallbackLocalLoad() {
+      localWeddings = JSON.parse(localStorage.getItem('standalone_mock_weddings') || '[]');
+      localGuests = JSON.parse(localStorage.getItem('standalone_mock_guests') || '[]');
+    }
+
+    // Populate drop selectors in all tabs
+    function populateDropdowns() {
+      const gDropdown = document.getElementById('guest_wedding_select');
+      const aDropdown = document.getElementById('adm_wedding_select');
+      
+      let gOptions = '';
+      gOptions += localWeddings.map(w => `<option value="${w.id}">${w.title}</option>`).join('');
+      
+      gDropdown.innerHTML = gOptions || '<option value="">-- គ្មានកម្មវិធី --</option>';
+      aDropdown.innerHTML = gOptions || '<option value="">-- គ្មានកម្មវិធី --</option>';
+
+      if (currentSelectedWeddingId) {
+        gDropdown.value = currentSelectedWeddingId;
+        aDropdown.value = currentSelectedWeddingId;
+      } else if (localWeddings.length > 0) {
+        currentSelectedWeddingId = localWeddings[0].id;
+        gDropdown.value = currentSelectedWeddingId;
+        aDropdown.value = currentSelectedWeddingId;
+      }
+    }
+
+    // Manage Routing show/hide views
+    function switchView(viewName) {
+      activeView = viewName;
+      
+      const views = ['view_guest', 'view_admin', 'view_host'];
+      views.forEach(v => {
+        document.getElementById(v).classList.add('hidden');
+      });
+      document.getElementById('view_' + viewName).classList.remove('hidden');
+
+      // Refresh Nav Styles
+      const buttons = {
+        'guest': 'nav_guest',
+        'admin': 'nav_admin',
+        'host': 'nav_host'
+      };
+      
+      Object.keys(buttons).forEach(k => {
+        const btn = document.getElementById(buttons[k]);
+        if (k === viewName) {
+          btn.className = "flex items-center gap-2 py-2 px-4 rounded-lg text-xs font-bold transition-all bg-white text-wedding-600 shadow-sm";
+        } else {
+          btn.className = "flex items-center gap-2 py-2 px-4 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-800";
+        }
+      });
+
+      refreshActiveViews();
+    }
+
+    // Refresh UI Components based on state
+    function refreshActiveViews() {
+      // 1. Guest Hub UI
+      const questHub = document.getElementById('guest_registration_hub');
+      if (localWeddings.length > 0) {
+        questHub.classList.remove('hidden');
+        const activeWed = localWeddings.find(w => w.id === currentSelectedWeddingId) || localWeddings[0];
+        if (activeWed) {
+          document.getElementById('guest_wedding_title').innerText = activeWed.title;
+          document.getElementById('guest_khqr_img').src = activeWed.khqr_img_url || 'https://i.ibb.co/ykYmsn3/khqr-mock.png';
+          document.getElementById('khqr_wedding_tag').innerText = activeWed.title + ' KHQR';
+        }
+      } else {
+        questHub.classList.add('hidden');
+      }
+
+      // 2. Admin Hub UI
+      const adminLoginBox = document.getElementById('admin_login_box');
+      const adminDashboard = document.getElementById('admin_dashboard');
+      if (loggedInAdmin) {
+        adminLoginBox.classList.add('hidden');
+        adminDashboard.classList.remove('hidden');
+        
+        // Show credentials box for host access
+        const credBox = document.getElementById('adm_wedding_host_cred_panel');
+        const activeWed = localWeddings.find(w => w.id === currentSelectedWeddingId);
+        if (activeWed) {
+          credBox.classList.remove('hidden');
+          document.getElementById('adm_host_user_tag').innerText = activeWed.host_username;
+          document.getElementById('adm_host_pass_tag').innerText = activeWed.host_password;
+        } else {
+          credBox.classList.add('hidden');
+        }
+        
+        renderAdminGuests();
+      } else {
+        adminLoginBox.classList.remove('hidden');
+        adminDashboard.classList.add('hidden');
+      }
+
+      // 3. Host Hub UI
+      const hostLoginBox = document.getElementById('host_login_box');
+      const hostDashboard = document.getElementById('host_dashboard');
+      if (loggedInHostWedding) {
+        hostLoginBox.classList.add('hidden');
+        hostDashboard.classList.remove('hidden');
+        document.getElementById('host_wedding_billboard_title').innerText = loggedInHostWedding.title;
+        renderHostDashboardStats();
+        renderHostGuests();
+      } else {
+        hostLoginBox.classList.remove('hidden');
+        hostDashboard.classList.add('hidden');
+      }
+    }
+
+    // --- Guest Actions ---
+    function onGuestWeddingChange() {
+      currentSelectedWeddingId = document.getElementById('guest_wedding_select').value;
+      refreshActiveViews();
+    }
+
+    function adjustCompanions(amount) {
+      const inp = document.getElementById('reg_companions');
+      let val = parseInt(inp.value) || 0;
+      val = Math.max(0, val + amount);
+      inp.value = val;
+    }
+
+    async function submitGuestRegistration(e) {
+      e.preventDefault();
+      const activeWed = localWeddings.find(w => w.id === currentSelectedWeddingId);
+      if (!activeWed) return;
+
+      const name = document.getElementById('reg_name').value.trim();
+      const phone = document.getElementById('reg_phone').value.trim();
+      const comps = parseInt(document.getElementById('reg_companions').value) || 0;
+      const relation = document.getElementById('reg_relation').value;
+      const amountVal = parseFloat(document.getElementById('reg_amount').value) || 0.00;
+      const note = document.getElementById('reg_note').value.trim();
+
+      if (!name || !phone) {
+        alert("សូមបំពេញឈ្មោះ និងលេខទូរស័ព្ទរបស់លោកអ្នក!");
+        return;
+      }
+
+      const freshGuest = {
+        wedding_id: activeWed.id,
+        name: name,
+        phone: phone,
+        companions: comps,
+        relation_type: relation,
+        amount: amountVal,
+        note: note,
+        status: 'pending'
+      };
+
+      if (useSupabase && supabaseClientInstance) {
+        try {
+          const { error } = await supabaseClientInstance.from('guests').insert([freshGuest]);
+          if (error) throw error;
+        } catch (err) {
+          alert('កំហុសចុះឈ្មោះ៖ ' + err.message);
+          return;
+        }
+      } else {
+        // Local mode fallback
+        const mockGuests = JSON.parse(localStorage.getItem('standalone_mock_guests') || '[]');
+        const record = {
+          ...freshGuest,
+          id: 'g-local-' + Date.now(),
+          created_at: new Date().toISOString()
+        };
+        mockGuests.unshift(record);
+        localStorage.setItem('standalone_mock_guests', JSON.stringify(mockGuests));
+      }
+
+      // Sync data list
+      await loadAllDatabaseRecords();
+
+      // Show Success Card View
+      document.getElementById('reg_form_wrapper').classList.add('hidden');
+      document.getElementById('reg_success_wrapper').classList.remove('hidden');
+
+      document.getElementById('success_guest_name').innerText = name;
+      document.getElementById('sum_name').innerText = name;
+      document.getElementById('sum_phone').innerText = phone;
+      document.getElementById('sum_comps').innerText = comps + " នាក់";
+      document.getElementById('sum_rel').innerText = relation;
+      document.getElementById('sum_usd').innerText = "$" + amountVal.toFixed(2);
+    }
+
+    function resetRegistrationForm() {
+      document.getElementById('guest_reg_form').reset();
+      document.getElementById('reg_companions').value = "0";
+      
+      document.getElementById('reg_form_wrapper').classList.remove('hidden');
+      document.getElementById('reg_success_wrapper').classList.add('hidden');
+    }
+
+    // --- Admin Actions ---
+    function submitAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('adm_user_input').value.trim();
+      const p = document.getElementById('adm_pass_input').value.trim();
+
+      if (u === 'admin123' && p === 'password123') {
+        loggedInAdmin = true;
+        refreshActiveViews();
+      } else {
+        alert('ឈ្មោះគណនី ឬលេខសម្ងាត់មិនត្រឹមត្រូវឡើយ!');
+      }
+    }
+
+    function logoutAdmin() {
+      loggedInAdmin = false;
+      document.getElementById('adm_pass_input').value = '';
+      refreshActiveViews();
+    }
+
+    function onAdminWeddingChange() {
+      currentSelectedWeddingId = document.getElementById('adm_wedding_select').value;
+      refreshActiveViews();
+    }
+
+    // Render Admin Guest list Table with live status query features
+    function renderAdminGuests() {
+      const query = document.getElementById('adm_search_input').value.toLowerCase();
+      const relFilter = document.getElementById('adm_relation_filter').value;
+      const statusFilter = document.getElementById('adm_status_filter').value;
+      
+      const filtered = localGuests.filter(g => {
+        if (g.wedding_id !== currentSelectedWeddingId) return false;
+        
+        const matchesQuery = g.name.toLowerCase().includes(query) || g.phone.includes(query);
+        const matchesRel = relFilter === 'all' || g.relation_type === relFilter;
+        const matchesStatus = statusFilter === 'all' || g.status === statusFilter;
+
+        return matchesQuery && matchesRel && matchesStatus;
+      });
+
+      document.getElementById('adm_guests_count').innerText = filtered.length;
+
+      const tbody = document.getElementById('adm_guests_table_body');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colSpan="7" class="px-6 py-10 text-center text-slate-400">គ្មានឈ្មោះភ្ញៀវត្រូវគ្នា។</td></tr>`;
+        return;
+      }
+
+      filtered.forEach(g => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-rose-50/10 transition-all";
+
+        const relationBadge = g.relation_type === 'ខាងកូនកំលោះ' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                             g.relation_type === 'ខាងកូនក្រមុំ' ? 'bg-pink-50 text-pink-700 border border-pink-100' :
+                             g.relation_type === 'មិត្តភក្តិ' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
+                             'bg-slate-50 text-slate-600 border border-slate-100';
+
+        const statusBadge = g.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-amber-50 text-amber-700 border border-amber-100 animate-pulse';
+        const actionBtn = g.status === 'pending' ? `<button onclick="approveGuestRecord('${g.id}')" class="py-1 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded font-bold text-[10px]">អនុម័ត</button>` : '';
+
+        tr.innerHTML = `
+          <td class="px-4 py-3.5">
+            <span class="font-bold text-slate-800">${g.name}</span>
+            <div class="text-[9.5px] text-slate-400 font-mono flex items-center gap-1 mt-0.5">
+              <i data-lucide="phone" class="w-2.5 h-2.5"></i>
+              <span>${g.phone}</span>
+            </div>
+          </td>
+          <td class="px-3 py-3.5 text-center font-mono font-bold">${g.companions > 0 ? '+' + g.companions : '-'}</td>
+          <td class="px-3 py-3.5 text-center"><span class="inline-block py-0.5 px-2 rounded-full text-[10px] font-bold ${relationBadge}">${g.relation_type}</span></td>
+          <td class="px-4 py-3.5 text-right font-bold text-emerald-600 font-mono">$${g.amount.toFixed(2)}</td>
+          <td class="px-4 py-3.5 text-slate-500 text-[10.5px] max-w-[120px] truncate" title="${g.note || ''}">${g.note || '<span class="text-slate-300">គ្មាន</span>'}</td>
+          <td class="px-3 py-3.5 text-center"><span class="inline-block py-0.5 px-2 rounded text-[10px] font-bold ${statusBadge}">${g.status === 'approved' ? 'បានអនុម័ត' : 'រង់ចាំពិនិត្យ'}</span></td>
+          <td class="px-4 py-3.5 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              ${actionBtn}
+              <button onclick="deleteGuestRecord('${g.id}')" class="p-1 bg-rose-50 text-wedding-500 rounded border hover:bg-rose-100">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      lucide.createIcons();
+    }
+
+    async function approveGuestRecord(id) {
+      if (useSupabase && supabaseClientInstance) {
+        try {
+          const { error } = await supabaseClientInstance.from('guests').update({ status: 'approved' }).eq('id', id);
+          if (error) throw error;
+        } catch (e) {
+          alert('កំហុស៖ ' + e.message);
+          return;
+        }
+      } else {
+        const items = JSON.parse(localStorage.getItem('standalone_mock_guests') || '[]');
+        const updated = items.map(g => g.id === id ? { ...g, status: 'approved' } : g);
+        localStorage.setItem('standalone_mock_guests', JSON.stringify(updated));
+      }
+      await loadAllDatabaseRecords();
+    }
+
+    async function deleteGuestRecord(id) {
+      if (!confirm("តើអ្នកប្រាកដជាចង់លុបឈ្មោះភ្ញៀវនេះមែនទេ?")) return;
+      
+      if (useSupabase && supabaseClientInstance) {
+        try {
+          const { error } = await supabaseClientInstance.from('guests').delete().eq('id', id);
+          if (error) throw error;
+        } catch (e) {
+          alert('កំហុស៖ ' + e.message);
+          return;
+        }
+      } else {
+        const items = JSON.parse(localStorage.getItem('standalone_mock_guests') || '[]');
+        const filtered = items.filter(g => g.id !== id);
+        localStorage.setItem('standalone_mock_guests', JSON.stringify(filtered));
+      }
+      await loadAllDatabaseRecords();
+    }
+
+    // Modal Events Setup
+    function openCreateWeddingModal() { document.getElementById('wedding_creator_modal').classList.remove('hidden'); }
+    function closeCreateWeddingModal() { document.getElementById('wedding_creator_modal').classList.add('hidden'); }
+    
+    async function submitNewWedding(e) {
+      e.preventDefault();
+      const t = document.getElementById('new_wed_title').value.trim();
+      const u = document.getElementById('new_wed_username').value.trim();
+      const p = document.getElementById('new_wed_password').value.trim();
+      const kh = document.getElementById('new_wed_khqr').value.trim() || 'https://i.ibb.co/ykYmsn3/khqr-mock.png';
+
+      if (!t || !u || !p) return;
+
+      const entry = { title: t, host_username: u, host_password: p, khqr_img_url: kh };
+
+      if (useSupabase && supabaseClientInstance) {
+        try {
+          const { error } = await supabaseClientInstance.from('weddings').insert([entry]);
+          if (error) throw error;
+        } catch (err) {
+          alert('កំហុស៖ ' + err.message);
+          return;
+        }
+      } else {
+        const list = JSON.parse(localStorage.getItem('standalone_mock_weddings') || '[]');
+        list.unshift({ ...entry, id: 'w-local-' + Date.now(), created_at: new Date().toISOString() });
+        localStorage.setItem('standalone_mock_weddings', JSON.stringify(list));
+      }
+
+      document.getElementById('new_wed_title').value = '';
+      document.getElementById('new_wed_username').value = '';
+      document.getElementById('new_wed_password').value = '';
+      document.getElementById('new_wed_khqr').value = '';
+      
+      closeCreateWeddingModal();
+      await loadAllDatabaseRecords();
+    }
+
+    function openManualGuestModal() { document.getElementById('manual_guest_modal').classList.remove('hidden'); }
+    function closeManualGuestModal() { document.getElementById('manual_guest_modal').classList.add('hidden'); }
+
+    async function submitManualAddGuest(e) {
+      e.preventDefault();
+      const n = document.getElementById('man_name').value.trim();
+      const ph = document.getElementById('man_phone').value.trim();
+      const comps = parseInt(document.getElementById('man_companions').value) || 0;
+      const rel = document.getElementById('man_relation').value;
+      const amt = parseFloat(document.getElementById('man_amount').value) || 0;
+      const nt = document.getElementById('man_note').value.trim();
+
+      const freshG = {
+        wedding_id: currentSelectedWeddingId,
+        name: n,
+        phone: ph,
+        companions: comps,
+        relation_type: rel,
+        amount: amt,
+        note: nt,
+        status: 'approved' // admins direct submissions get automatic approval
+      };
+
+      if (useSupabase && supabaseClientInstance) {
+        try {
+          const { error } = await supabaseClientInstance.from('guests').insert([freshG]);
+          if (error) throw error;
+        } catch (err) {
+          alert('កំហុស៖ ' + err.message);
+          return;
+        }
+      } else {
+        const list = JSON.parse(localStorage.getItem('standalone_mock_guests') || '[]');
+        list.unshift({ ...freshG, id: 'g-local-' + Date.now(), created_at: new Date().toISOString() });
+        localStorage.setItem('standalone_mock_guests', JSON.stringify(list));
+      }
+
+      document.getElementById('man_name').value = '';
+      document.getElementById('man_phone').value = '';
+      document.getElementById('man_companions').value = '0';
+      document.getElementById('man_amount').value = '';
+      document.getElementById('man_note').value = '';
+
+      closeManualGuestModal();
+      await loadAllDatabaseRecords();
+    }
+
+    // --- Host Actions ---
+    function submitHostLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('host_user_input').value.trim().toLowerCase();
+      const p = document.getElementById('host_pass_input').value.trim();
+
+      const match = localWeddings.find(w => w.host_username.toLowerCase() === u && w.host_password === p);
+      if (match) {
+        loggedInHostWedding = match;
+        currentSelectedWeddingId = match.id;
+        refreshActiveViews();
+      } else {
+        alert('ឈ្មោះគណនី ឬលេខសម្ងាត់សំបុត្ររបស់គូស្នេហ៍មិនត្រឹមត្រូវឡើយ!');
+      }
+    }
+
+    function logoutHost() {
+      loggedInHostWedding = null;
+      document.getElementById('host_pass_input').value = '';
+      refreshActiveViews();
+    }
+
+    function renderHostDashboardStats() {
+      if (!loggedInHostWedding) return;
+
+      const guestsList = localGuests.filter(g => g.wedding_id === loggedInHostWedding.id);
+      const approvedList = guestsList.filter(g => g.status === 'approved');
+
+      // KPIs calculation matches specifications exactly
+      const groupsCount = guestsList.length;
+      const totalAttendees = approvedList.reduce((sum, g) => sum + 1 + (g.companions || 0), 0);
+      const totalGift = approvedList.reduce((sum, g) => sum + Number(g.amount || 0), 0);
+
+      document.getElementById('hst_card_groups').innerText = groupsCount + " ក្រុម";
+      document.getElementById('hst_card_attendees').innerText = totalAttendees + " នាក់";
+      document.getElementById('hst_card_amount').innerText = "$" + totalGift.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderHostGuests() {
+      if (!loggedInHostWedding) return;
+
+      const query = document.getElementById('hst_search_input').value.toLowerCase();
+      const relFilter = document.getElementById('hst_relation_filter').value;
+
+      const filtered = localGuests.filter(g => {
+        if (g.wedding_id !== loggedInHostWedding.id) return false;
+
+        const matchS = g.name.toLowerCase().includes(query) || g.phone.includes(query);
+        const matchR = relFilter === 'all' || g.relation_type === relFilter;
+
+        return matchS && matchR;
+      });
+
+      const tbody = document.getElementById('hst_guests_table_body');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colSpan="6" class="px-6 py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យស្រាវជ្រាវឃើញទេ។</td></tr>`;
+        return;
+      }
+
+      filtered.forEach(g => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-rose-50/15";
+
+        const relationBadge = g.relation_type === 'ខាងកូនកំលោះ' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                             g.relation_type === 'ខាងកូនក្រមុំ' ? 'bg-pink-50 text-pink-700 border border-pink-100' :
+                             g.relation_type === 'មិត្តភក្តិ' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
+                             'bg-slate-50 text-slate-600 border border-slate-100';
+
+        const statusBadge = g.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700';
+
+        tr.innerHTML = `
+          <td class="px-5 py-4">
+            <span class="font-bold text-slate-800">${g.name}</span>
+            <div class="text-[9.5px] text-slate-400 mt-0.5 font-mono flex items-center gap-1">
+              <i data-lucide="phone" class="w-2.5 h-2.5"></i>
+              <span>${g.phone}</span>
+            </div>
+          </td>
+          <td class="px-5 py-4 text-center font-mono font-bold">${g.companions > 0 ? '+' + g.companions : '-'}</td>
+          <td class="px-5 py-4 text-center"><span class="inline-block py-0.5 px-2 rounded-full text-[10px] font-bold ${relationBadge}">${g.relation_type}</span></td>
+          <td class="px-5 py-4 text-right font-bold text-emerald-600 font-mono">$${g.amount.toFixed(2)}</td>
+          <td class="px-5 py-4 italic text-slate-500 max-w-xs truncate">${g.note ? `"${g.note}"` : '<span class="text-slate-350">គ្មានការបញ្ជាក់</span>'}</td>
+          <td class="px-5 py-4 text-center"><span class="inline-block py-0.5 px-2.5 rounded-full text-[10.5px] font-bold ${statusBadge}">${g.status === 'approved' ? 'បានអនុម័ត' : 'រង់ចាំពិនិត្យ'}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+      lucide.createIcons();
+    }
+
+    // SheetJS Export Excel File matching specifications exactly
+    function exportHostListToExcel() {
+      if (!loggedInHostWedding) return;
+
+      const guestsList = localGuests.filter(g => g.wedding_id === loggedInHostWedding.id);
+      
+      const exportedData = guestsList.map((g, idx) => ({
+        'ល.រ': idx + 1,
+        'ឈ្មោះភ្ញៀវ': g.name,
+        'លេខទូរស័ព្ទ': g.phone,
+        'ចំនួនអ្នករួមដំណើរ': g.companions,
+        'ប្រភេទទំនាក់ទំនង': g.relation_type,
+        'ប្រាក់ចងដៃ (USD)': `$${g.amount.toFixed(2)}`,
+        'មតិជូនពរ/កំណត់សម្គាល់': g.note || '',
+        'ស្ថានភាព': g.status === 'approved' ? 'បានអនុម័ត' : 'រង់ចាំពិនិត្យ'
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(exportedData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "guests");
+
+      ws['!cols'] = [
+        { wch: 6 },
+        { wch: 22 },
+        { wch: 15 },
+        { wch: 15 },
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 35 },
+        { wch: 15 }
+      ];
+
+      const saveName = `បញ្ជីភ្ញៀវ_${loggedInHostWedding.title.replace(/\s+/g, '_')}.xlsx`;
+      XLSX.writeFile(wb, saveName);
+    }
+
+    // --- Supabase Config Forms Controls ---
+    function toggleConfigDrawer() {
+      const drawer = document.getElementById('config_drawer');
+      drawer.classList.toggle('hidden');
+    }
+
+    async function saveDbConfig(e) {
+      e.preventDefault();
+      const url = document.getElementById('cfg_supabase_url').value.trim();
+      const key = document.getElementById('cfg_supabase_key').value.trim();
+
+      databaseSettings.url = url;
+      databaseSettings.key = key;
+
+      localStorage.setItem('standalone_sb_url', url);
+      localStorage.setItem('standalone_sb_key', key);
+
+      toggleConfigDrawer();
+      await refreshDatabaseConnection();
+      alert('ការកំណត់ត្រូវបានរក្សាទុកដោយជោគជ័យ! ប្រព័ន្ធកំពុងធ្វើសមកាលកម្ម...');
+    }
+
+    async function clearDbConfig() {
+      localStorage.removeItem('standalone_sb_url');
+      localStorage.removeItem('standalone_sb_key');
+      
+      document.getElementById('cfg_supabase_url').value = '';
+      document.getElementById('cfg_supabase_key').value = '';
+
+      databaseSettings.url = '';
+      databaseSettings.key = '';
+
+      toggleConfigDrawer();
+      await refreshDatabaseConnection();
+      alert('បានសម្អាត និងស្តារសាកល្បង Local Storage Mode!');
+    }
+
+    // --- Onload Handlers ---
+    window.addEventListener('DOMContentLoaded', async () => {
+      initLocalStorageDatabase();
+      lucide.createIcons();
+      await refreshDatabaseConnection();
+    });
+
+  </script>
+</body>
+</html>

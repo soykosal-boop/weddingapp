@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@import url('https://fonts.googleapis.com/css2?family=Hanuman:wght@100;300;400;700;900&family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&display=swap');
+
+@theme {
+  --font-sans: "Kantumruy Pro", "Hanuman", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Hanuman", serif;
+  
+  --color-wedding-pink: #fdf2f8;
+  --color-wedding-accent: #db2777;
+  --color-wedding-slate: #1e293b;
+  --color-wedding-border: #e2e8f0;
+
+  --color-wedding-50: #fdf2f8;
+  --color-wedding-100: #fce7f3;
+  --color-wedding-200: #fbcfe8;
+  --color-wedding-300: #f472b6;
+  --color-wedding-400: #db2777;
+  --color-wedding-500: #be185d;
+  --color-wedding-600: #9d174d;
+  --color-wedding-700: #831843;
+}
+
+html, body {
+  font-family: var(--font-sans);
+  background-color: var(--color-wedding-pink); /* #fdf2f8 */
+  color: var(--color-wedding-slate); /* #1e293b */
+  margin: 0;
+  padding: 0;
+}
+
+/* Professional Polish Custom Aesthetics */
+h1, h2, h3, h4, th, .font-serif {
+  font-family: "Hanuman", serif !important;
+}
+
+/* Beautiful custom gradients & layout patterns from the spec */
+.main-content-bg {
+  background: linear-gradient(135deg, #fff5f7 0%, #ffffff 100%) !important;
+}
+
+/* Custom classes for pristine layout & arrangement */
+.premium-stat-card {
+  background: white !important;
+  border: 1px solid var(--color-wedding-border) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+  border-radius: 16px !important;
+  transition: all 0.2s ease-in-out;
+}
+.premium-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(157, 23, 77, 0.05), 0 4px 6px -2px rgba(157, 23, 77, 0.05) !important;
+}
+
+.premium-table-container {
+  background: white !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--color-wedding-border) !important;
+  overflow: hidden !important;
+}
+
+.premium-search-box {
+  background-color: #f1f5f9 !important;
+  border: none !important;
+  padding: 8px 16px !important;
+  border-radius: 99px !important;
+  font-family: inherit !important;
+}
+
+.premium-status-pill {
+  padding: 4px 12px !important;
+  border-radius: 99px !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.premium-status-approved {
+  background-color: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+.premium-status-pending {
+  background-color: #fef9c3 !important;
+  color: #854d0e !important;
+}
+
+.premium-sidebar-active {
+  background: rgba(219, 39, 119, 0.1) !important;
+  border-left: 4px solid var(--color-wedding-accent) !important;
+  opacity: 1 !important;
+}
+
+/* Custom scrollbars for clean table layout */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(157, 23, 77, 0.15);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(157, 23, 77, 0.3);
+}
