@@ -804,8 +804,13 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           {/* Brand/Logo Title */}
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-gradient-to-tr from-wedding-accent to-pink-500 rounded-full flex items-center justify-center text-white shadow-md shadow-pink-100">
-              <Heart className="w-6 h-6 text-white fill-white/10" />
+            <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center bg-white border border-slate-100 shadow-md">
+              <img 
+                src="/Logo_KSFH.png" 
+                alt="Logo KSFH" 
+                className="w-full h-full object-contain p-0.5"
+                referrerPolicy="no-referrer"
+              />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
@@ -935,7 +940,7 @@ export default function App() {
                               type="tel" 
                               required
                               value={regPhone}
-                              onChange={(e) => setRegPhone(e.target.value)}
+                              onChange={(e) => setRegPhone(e.target.value.replace(/[^0-9]/g, ''))}
                               placeholder="ឧ. 012345678"
                               className="w-full text-sm font-medium py-3 px-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-wedding-400 focus:bg-white transition-all shadow-2xs"
                               id="inp_reg_phone"
