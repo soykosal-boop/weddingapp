@@ -22,7 +22,10 @@ import {
   Clock, 
   Settings, 
   X, 
-  UserCheck 
+  UserCheck,
+  BarChart2,
+  PieChart,
+  TrendingUp
 } from 'lucide-react';
 import { Wedding, Guest, Admin, RelationType } from './types';
 
@@ -725,6 +728,106 @@ export default function App() {
     XLSX.writeFile(workbook, fileName);
   };
 
+  // Dynamics statistics for the selected admin wedding
+  const adminStats = useMemo(() => {
+    const targetWeddingId = selectedWeddingId || activeWedding?.id || (weddings[0]?.id || '');
+    const weddingGuests = guests.filter(g => g.wedding_id === targetWeddingId);
+    
+    // Categorize by relation
+    const groomGuests = weddingGuests.filter(g => g.relation_type === 'ខាងកូនកំលោះ');
+    const brideGuests = weddingGuests.filter(g => g.relation_type === 'ខាងកូនក្រមុំ');
+    const friendGuests = weddingGuests.filter(g => g.relation_type === 'មិត្តភក្តិ');
+    const otherGuests = weddingGuests.filter(g => g.relation_type === 'ផ្សេងៗ');
+    
+    // Headcounts (main guest + companionship)
+    const totalGroomAttendees = groomGuests.reduce((sum, g) => sum + 1 + (g.companions || 0), 0);
+    const totalBrideAttendees = brideGuests.reduce((sum, g) => sum + 1 + (g.companions || 0), 0);
+    const totalFriendAttendees = friendGuests.reduce((sum, g) => sum + 1 + (g.companions || 0), 0);
+    const totalOtherAttendees = otherGuests.reduce((sum, g) => sum + 1 + (g.companions || 0), 0);
+    
+    const totalHeadcount = totalGroomAttendees + totalBrideAttendees + totalFriendAttendees + totalOtherAttendees;
+    
+    // Gifts money
+    const groomGifts = groomGuests.reduce((sum, g) => sum + Number(g.amount || 0), 0);
+    const brideGifts = brideGuests.reduce((sum, g) => sum + Number(g.amount || 0), 0);
+    const friendGifts = friendGuests.reduce((sum, g) => sum + Number(g.amount || 0), 0);
+    const otherGifts = otherGuests.reduce((sum, g) => sum + Number(g.amount || 0), 0);
+    const totalAdminGiftAmount = groomGifts + brideGifts + friendGifts + otherGifts;
+    
+    // Status counts
+    const approvedCount = weddingGuests.filter(g => g.status === 'approved').length;
+    const pendingCount = weddingGuests.filter(g => g.status === 'pending').length;
+    
+    return {
+      groomGuestsCount: groomGuests.length,
+      brideGuestsCount: brideGuests.length,
+      friendGuestsCount: friendGuests.length,
+      otherGuestsCount: otherGuests.length,
+
+      totalGroomAttendees,
+      totalBrideAttendees,
+      totalFriendAttendees,
+      totalOtherAttendees,
+      
+      groomGifts,
+      brideGifts,
+      friendGifts,
+      otherGifts,
+      
+      totalHeadcount,
+      totalAdminGiftAmount,
+      approvedCount,
+      pendingCount,
+      totalGuests: weddingGuests.length
+    };
+  }, [guests, selectedWeddingId, activeWedding, weddings]);
+
+  // Export Selected Wedding List to Excel for Admin
+  const exportAdminToExcel = () => {
+    const targetWeddingId = selectedWeddingId || activeWedding?.id || (weddings[0]?.id || '');
+    const currentWedding = weddings.find(w => w.id === targetWeddingId);
+    if (!currentWedding) return;
+    
+    // Filter guests for this wedding
+    const weddingGuests = guests.filter(g => g.wedding_id === targetWeddingId);
+    if (weddingGuests.length === 0) {
+      alert('មិនមានទិន្នន័យភ្ញៀវនៅក្នុងអាពាហ៍ពិពាហ៍នេះដើម្បីទាញយកឡើយ!');
+      return;
+    }
+    
+    // Map with beautiful Khmer column headers
+    const dataToExport = weddingGuests.map((g, index) => ({
+      'ល.រ': index + 1,
+      'ឈ្មោះភ្ញៀវ': g.name,
+      'លេខទូរស័ព្ទ': g.phone,
+      'ចំនួនអ្នករួមដំណើរ': g.companions,
+      'ប្រភេទទំនាក់ទំនង': g.relation_type,
+      'ប្រាក់ចងដៃ (USD)': `$${g.amount.toFixed(2)}`,
+      'កំណត់សម្គាល់/ពរជ័យ': g.note || '',
+      'ស្ថានភាព': g.status === 'approved' ? 'បានអនុម័ត' : 'រង់ចាំការពិនិត្យ',
+      'ថ្ងៃចុះឈ្មោះ': g.created_at ? new Date(g.created_at).toLocaleDateString('kh-KH') : ''
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'បញ្ជីភ្ញៀវមង្គលការ');
+    
+    worksheet['!cols'] = [
+      { wch: 6 },  // No
+      { wch: 22 }, // Name
+      { wch: 15 }, // Phone
+      { wch: 15 }, // Companions
+      { wch: 18 }, // Relation
+      { wch: 14 }, // Amount
+      { wch: 35 }, // Blessing notes
+      { wch: 15 }, // Status
+      { wch: 15 }  // Date
+    ];
+
+    const fileName = `បញ្ជីភ្ញៀវ_${currentWedding.title.replace(/\s+/g, '_')}.xlsx`;
+    XLSX.writeFile(workbook, fileName);
+  };
+
   const handleAdminLogout = () => {
     setIsAdminLoggedIn(false);
     setAdminPassword('');
@@ -1288,6 +1391,163 @@ export default function App() {
 
                   {/* Right Column Content: Table of Registered Guests */}
                   <div className="lg:col-span-3 space-y-6">
+                    
+                    {/* Visual Graphics Dashboard */}
+                    <div className="bg-white border border-wedding-border rounded-2xl p-5 shadow-xs space-y-5">
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-wedding-border/60">
+                        <div className="flex items-center gap-2">
+                          <BarChart2 className="w-5 h-5 text-wedding-accent" />
+                          <div>
+                            <h4 className="font-bold text-wedding-slate text-sm font-serif">ផ្ទាំងវិភាគ និងក្រាហ្វិកសង្ខេប (Analytics & Visual Graphics)</h4>
+                            <p className="text-[10px] text-slate-500">ទិន្នន័យស្ថិតិលម្អិត និងរំហូរថវិកាមង្គលការរបស់ភ្ញៀវ</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 text-[11px] font-bold text-wedding-accent bg-wedding-accent/10 py-1 px-2.5 rounded-full">
+                          <TrendingUp className="w-3.5 h-3.5" />
+                          <span>សរុប {adminStats.totalHeadcount} នាក់</span>
+                        </div>
+                      </div>
+
+                      {/* Graphics Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        
+                        {/* 1. Relationship Distribution Chart */}
+                        <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-xl flex flex-col justify-between">
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">ចំណែកចំណងមិត្តភាព</span>
+                            <h5 className="font-bold text-slate-800 text-xs mt-0.5 font-serif">ប្រភេទទំនាក់ទំនងភ្ញៀវ</h5>
+                          </div>
+                          
+                          <div className="space-y-2 mt-4">
+                            {[
+                              { label: 'ខាងកូនកំលោះ', count: adminStats.totalGroomAttendees, gifts: adminStats.groomGifts, color: 'bg-indigo-500', barColor: '#6366f1' },
+                              { label: 'ខាងកូនក្រមុំ', count: adminStats.totalBrideAttendees, gifts: adminStats.brideGifts, color: 'bg-rose-500', barColor: '#f43f5e' },
+                              { label: 'មិត្តភក្តិ', count: adminStats.totalFriendAttendees, gifts: adminStats.friendGifts, color: 'bg-blue-500', barColor: '#3b82f6' },
+                              { label: 'ផ្សេងៗ', count: adminStats.totalOtherAttendees, gifts: adminStats.otherGifts, color: 'bg-amber-500', barColor: '#f59e0b' }
+                            ].map((item, idx) => {
+                              const pct = adminStats.totalHeadcount > 0 ? (item.count / adminStats.totalHeadcount) * 100 : 0;
+                              return (
+                                <div key={idx} className="space-y-1">
+                                  <div className="flex justify-between text-[11px] font-sans font-medium text-slate-600">
+                                    <span className="flex items-center gap-1.5 leading-none">
+                                      <span className={`w-2 h-2 rounded-full ${item.color}`}></span>
+                                      {item.label}
+                                    </span>
+                                    <span>{item.count} នាក់ ({pct.toFixed(0)}%)</span>
+                                  </div>
+                                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                    <div 
+                                      className={`h-full ${item.color} rounded-full transition-all duration-500`}
+                                      style={{ width: `${pct}%` }}
+                                    ></div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* 2. Visual Money Graph (Interactive Bar Chart SVG) */}
+                        <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-xl">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">ចំណូលប្រាក់ចងដៃ</span>
+                          <div className="flex justify-between items-center mt-0.5 mb-3">
+                            <h5 className="font-bold text-slate-800 text-xs font-serif">សរុប៖ ${adminStats.totalAdminGiftAmount.toLocaleString()}</h5>
+                          </div>
+
+                          {/* Dynamic SVG Bar Chart */}
+                          <div className="h-28 w-full flex items-end gap-3 pt-3">
+                            {[
+                              { label: 'កូនកំលោះ', value: adminStats.groomGifts, color: 'from-indigo-400 to-indigo-600' },
+                              { label: 'កូនក្រមុំ', value: adminStats.brideGifts, color: 'from-rose-400 to-rose-600' },
+                              { label: 'មិត្តភក្តិ', value: adminStats.friendGifts, color: 'from-blue-400 to-blue-600' },
+                              { label: 'ផ្សេងៗ', value: adminStats.otherGifts, color: 'from-amber-400 to-amber-600' }
+                            ].map((bar, idx) => {
+                              const maxVal = Math.max(adminStats.groomGifts, adminStats.brideGifts, adminStats.friendGifts, adminStats.otherGifts, 100);
+                              const heightPct = (bar.value / maxVal) * 100;
+                              return (
+                                <div key={idx} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group cursor-help">
+                                  <div className="relative w-full flex justify-center">
+                                    {/* Tooltip */}
+                                    <span className="absolute bottom-full mb-1 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[9px] font-mono py-0.5 px-1.5 rounded shadow z-10 whitespace-nowrap">
+                                      ${bar.value.toLocaleString()}
+                                    </span>
+                                    <div 
+                                      className={`w-full max-w-[28px] rounded-t-lg bg-gradient-to-t ${bar.color} transition-all duration-700`}
+                                      style={{ height: `${Math.max(heightPct, 5)}%` }}
+                                    ></div>
+                                  </div>
+                                  <span className="text-[9px] font-bold text-slate-500 font-sans tracking-tight whitespace-nowrap">
+                                    {bar.label}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* 3. Verification Gauge Circular Chart */}
+                        <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-xl flex flex-col justify-between">
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">ស្ថានភាពផ្ទៀងផ្ទាត់</span>
+                            <h5 className="font-bold text-slate-800 text-xs mt-0.5 font-serif">ការអនុម័តបញ្ជីឈ្មោះភ្ញៀវ</h5>
+                          </div>
+
+                          <div className="flex items-center gap-4 mt-3 mb-1">
+                            {/* SVG Circle Gauge */}
+                            <div className="relative w-18 h-18 shrink-0">
+                              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                <path
+                                  className="text-slate-200"
+                                  strokeWidth="3.5"
+                                  stroke="currentColor"
+                                  fill="none"
+                                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                />
+                                <path
+                                  className="text-wedding-accent transition-all duration-1000 ease-out"
+                                  strokeDasharray={`${adminStats.totalGuests > 0 ? (adminStats.approvedCount / adminStats.totalGuests) * 100 : 0}, 100`}
+                                  strokeWidth="3.5"
+                                  strokeLinecap="round"
+                                  stroke="currentColor"
+                                  fill="none"
+                                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                />
+                              </svg>
+                              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                <span className="text-xs font-black text-slate-800 font-mono">
+                                  {adminStats.totalGuests > 0 ? ((adminStats.approvedCount / adminStats.totalGuests) * 100).toFixed(0) : 0}%
+                                </span>
+                                <span className="text-[7px] text-slate-400 font-bold uppercase tracking-tight">បានអនុម័ត</span>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1 flex-1 select-none">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="flex items-center gap-1 text-emerald-650 font-medium">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                  យល់ព្រម
+                                </span>
+                                <span className="font-mono font-bold text-slate-700">{adminStats.approvedCount}</span>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="flex items-center gap-1 text-rose-500 font-medium">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                  រង់ចាំពិនិត្យ
+                                </span>
+                                <span className="font-mono font-bold text-slate-700">{adminStats.pendingCount}</span>
+                              </div>
+                              <div className="h-px bg-slate-200/50 my-1"></div>
+                              <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium">
+                                <span>សរុបគណនា</span>
+                                <span>{adminStats.totalGuests} ក្រុម</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+
                     <div className="premium-table-container shadow-xs">
                       
                       {/* Filter Controls Header */}
@@ -1298,16 +1558,26 @@ export default function App() {
                             {guests.filter(g => g.wedding_id === (selectedWeddingId || activeWedding?.id || (weddings[0]?.id || ''))).length} សរុប
                           </span>
                         </div>
-
+                        
                         {/* Actions */}
-                        <button 
-                          onClick={() => setShowManualAddModal(true)}
-                          className="flex items-center justify-center gap-1.5 py-2 px-4 bg-wedding-accent text-white hover:bg-wedding-600 font-sans text-xs font-bold rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95"
-                          id="btn_open_manual_modal"
-                        >
-                          <UserPlus className="w-3.5 h-3.5 text-white" />
-                          <span>បន្ថែមភ្ញៀវដោយផ្ទាល់</span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button 
+                            onClick={exportAdminToExcel}
+                            className="flex items-center justify-center gap-1.5 py-2 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-sans text-xs font-bold rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95"
+                            id="btn_admin_export_excel"
+                          >
+                            <Download className="w-3.5 h-3.5 text-white animate-bounce" />
+                            <span>ទាញយក Excel</span>
+                          </button>
+                          <button 
+                            onClick={() => setShowManualAddModal(true)}
+                            className="flex items-center justify-center gap-1.5 py-2 px-4 bg-wedding-accent text-white hover:bg-wedding-600 font-sans text-xs font-bold rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95"
+                            id="btn_open_manual_modal"
+                          >
+                            <UserPlus className="w-3.5 h-3.5 text-white" />
+                            <span>បន្ថែមភ្ញៀវដោយផ្ទាល់</span>
+                          </button>
+                        </div>
                       </div>
 
                       {/* Search Bar Inputs */}
