@@ -213,20 +213,43 @@ export default function App() {
 
         if (wedErr) throw wedErr;
         
-        // Fetch Guests
-        const { data: fetchGst, error: gstErr } = await supabaseClient
-          .from('guests')
-          .select('*')
-          .order('created_at', { ascending: false });
+        // Fetch Guests: លក្ខខណ្ឌទាញទិន្នន័យលើសពី១០០០ជួរ តាមរយៈ Chunks/Pagination (Supabase Free Tier limits to 1000 rows per query)
+        let allGuests: any[] = [];
+        let page = 0;
+        const pageSize = 1000;
+        let hasMore = true;
+        const maxPages = 20; // គាំទ្រដល់ទៅ ២០,០០០ ជួរ (Up to 20,000 guests)
+        
+        while (hasMore && page < maxPages) {
+          const { data: chunk, error: gstErr } = await supabaseClient
+            .from('guests')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(page * pageSize, (page + 1) * pageSize - 1);
 
-        if (gstErr) throw gstErr;
+          if (gstErr) throw gstErr;
+
+          if (!chunk || chunk.length === 0) {
+            hasMore = false;
+          } else {
+            allGuests = [...allGuests, ...chunk];
+            if (chunk.length < pageSize) {
+              hasMore = false;
+            } else {
+              page++;
+            }
+          }
+        }
 
         setWeddings(fetchWed || []);
-        setGuests(fetchGst || []);
+        setGuests(allGuests);
         setIsSupabaseConnected(true);
         
-        if (fetchWed && fetchWed.length > 0 && !selectedWeddingId) {
-          setSelectedWeddingId(fetchWed[0].id);
+        if (fetchWed && fetchWed.length > 0) {
+          const exists = fetchWed.some(w => w.id === selectedWeddingId);
+          if (!exists) {
+            setSelectedWeddingId(fetchWed[0].id);
+          }
         }
       } catch (err) {
         console.error('Error fetching from Supabase, reverting to Demo Mode:', err);
@@ -254,8 +277,11 @@ export default function App() {
     setWeddings(wedList);
     setGuests(gstList);
     
-    if (wedList.length > 0 && !selectedWeddingId) {
-      setSelectedWeddingId(wedList[0].id);
+    if (wedList.length > 0) {
+      const exists = wedList.some(w => w.id === selectedWeddingId);
+      if (!exists) {
+        setSelectedWeddingId(wedList[0].id);
+      }
     }
   };
 
@@ -600,9 +626,10 @@ export default function App() {
 
   // Filters for Admin Guest Table
   const filteredAdminGuests = useMemo(() => {
+    const targetWeddingId = selectedWeddingId || activeWedding?.id || (weddings[0]?.id || '');
     return guests.filter(g => {
       // Must belong to the currently selected wedding id in admin views
-      if (g.wedding_id !== selectedWeddingId) return false;
+      if (g.wedding_id !== targetWeddingId) return false;
       
       // Match query
       const matchSearch = g.name.toLowerCase().includes(adminSearch.toLowerCase()) || 
@@ -616,7 +643,7 @@ export default function App() {
       
       return matchSearch && matchRelation && matchStatus;
     });
-  }, [guests, selectedWeddingId, adminSearch, adminRelationFilter, adminStatusFilter]);
+  }, [guests, selectedWeddingId, activeWedding, weddings, adminSearch, adminRelationFilter, adminStatusFilter]);
 
   // Filters for Host view guest list
   const filteredHostGuests = useMemo(() => {
@@ -1268,7 +1295,7 @@ export default function App() {
                         <div className="flex items-center gap-2">
                           <h3 className="font-bold text-wedding-slate text-md font-serif">បញ្ជីឈ្មោះភ្ញៀវចុះឈ្មោះ ({filteredAdminGuests.length})</h3>
                           <span className="text-[10px] bg-wedding-accent/10 text-wedding-accent px-2 py-0.5 rounded-full font-bold">
-                            {guests.filter(g => g.wedding_id === selectedWeddingId).length} សរុប
+                            {guests.filter(g => g.wedding_id === (selectedWeddingId || activeWedding?.id || (weddings[0]?.id || ''))).length} សរុប
                           </span>
                         </div>
 
